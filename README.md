@@ -127,7 +127,7 @@ Moving the search **into the workflow**, before the model runs, fixed it. The mo
 
 ### 📋 Prerequisites
 
-- n8n self hosted with Docker Compose (see [secure-n8n-on-aws](https://github.com/simplynadaf/secure-n8n-on-aws) and [n8n-bedrock-agent-on-aws](https://github.com/simplynadaf/n8n-bedrock-agent-on-aws))
+- n8n self hosted with Docker Compose (see [secure-n8n-on-aws](https://github.com/simplynadaf/secure-n8n-on-aws) and [n8n-bedrock-chat-agent-on-aws](https://github.com/simplynadaf/n8n-bedrock-chat-agent-on-aws))
 - AWS CLI v2 with admin rights for setup, `jq`, `openssl`
 - Amazon Nova Pro and Titan Text Embeddings V2 available in your account (us-east-1)
 
@@ -304,7 +304,7 @@ The Chat Trigger has a hosted chat page and an embeddable widget. You can also c
 |---|---|
 | 🔒 Secure self hosted n8n on AWS | [secure-n8n-on-aws](https://github.com/simplynadaf/secure-n8n-on-aws) |
 | 🧱 Self host n8n on EC2 | [self-host-n8n-on-ec2](https://github.com/simplynadaf/self-host-n8n-on-ec2) |
-| 🤖 n8n AI agent on Amazon Bedrock with Nova Pro | [n8n-bedrock-agent-on-aws](https://github.com/simplynadaf/n8n-bedrock-agent-on-aws) |
+| 🤖 n8n AI agent on Amazon Bedrock with Nova Pro | [n8n-bedrock-chat-agent-on-aws](https://github.com/simplynadaf/n8n-bedrock-chat-agent-on-aws) |
 | **📚 Production RAG agent with Nova Pro (this repo)** | **you are here** |
 | 🚨 AWS ops agent: investigates real alarms, reboots only after you approve | coming soon |
 
