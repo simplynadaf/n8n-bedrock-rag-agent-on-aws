@@ -15,8 +15,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-A78BFA?style=flat-square)](LICENSE)
 [![Playlist](https://img.shields.io/badge/YouTube-n8n%20on%20AWS%20playlist-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://www.youtube.com/playlist?list=PLUQvwk3sgTIg)
 
-[![Stars](https://img.shields.io/github/stars/simplynadaf/n8n-rag-agent-nova-pro?style=social)](https://github.com/simplynadaf/n8n-rag-agent-nova-pro/stargazers)
-[![Forks](https://img.shields.io/github/forks/simplynadaf/n8n-rag-agent-nova-pro?style=social)](https://github.com/simplynadaf/n8n-rag-agent-nova-pro/network/members)
+[![Stars](https://img.shields.io/github/stars/simplynadaf/n8n-bedrock-rag-agent-on-aws?style=social)](https://github.com/simplynadaf/n8n-bedrock-rag-agent-on-aws/stargazers)
+[![Forks](https://img.shields.io/github/forks/simplynadaf/n8n-bedrock-rag-agent-on-aws?style=social)](https://github.com/simplynadaf/n8n-bedrock-rag-agent-on-aws/network/members)
 
 > ### Two workflows to import, one Postgres, one IAM user. In my tests 84 of 84 answers were correct with the right source, and a leaked key reached the chat 0 times in 20 tries.
 
@@ -134,8 +134,8 @@ Moving the search **into the workflow**, before the model runs, fixed it. The mo
 ### 1️⃣ Create the AWS side
 
 ```bash
-git clone https://github.com/simplynadaf/n8n-rag-agent-nova-pro.git
-cd n8n-rag-agent-nova-pro
+git clone https://github.com/simplynadaf/n8n-bedrock-rag-agent-on-aws.git
+cd n8n-bedrock-rag-agent-on-aws
 ./scripts/create-rag-stack.sh
 ```
 
@@ -177,7 +177,7 @@ docker rm -f n8n-pgvector && docker volume rm n8n_pgvector   # the vector databa
 ### 📁 Project structure
 
 ```
-n8n-rag-agent-nova-pro/
+n8n-bedrock-rag-agent-on-aws/
 ├── workflows/
 │   ├── 01-ingest-s3-docs.json      # S3 -> Titan V2 -> pgvector, skips unchanged files
 │   └── 02-docs-chat-agent.json     # guardrails, search first, Nova Pro, memory, gap log
@@ -325,7 +325,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## ⭐ Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=simplynadaf/n8n-rag-agent-nova-pro&type=Date)](https://star-history.com/#simplynadaf/n8n-rag-agent-nova-pro&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=simplynadaf/n8n-bedrock-rag-agent-on-aws&type=Date)](https://star-history.com/#simplynadaf/n8n-bedrock-rag-agent-on-aws&Date)
 
 ---
 
