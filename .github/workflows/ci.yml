@@ -13,6 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks (full history)
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz | tar xz gitleaks
+          ./gitleaks git . --config .gitleaks.toml --redact --no-banner -v
 
       - name: Shell scripts parse
         run: for f in scripts/*.sh; do bash -n "$f" && echo "ok $f"; done
@@ -45,3 +52,17 @@ jobs:
             [ -f "$p" ] || { echo "missing $p"; missing=1; }
           done
           exit $missing
+
+      - name: No IPs, emails or home paths outside the fictional demo docs
+        run: |
+          if grep -rnIE '([0-9]{1,3}\.){3}[0-9]{1,3}|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.(com|net|org|io|in)\b|/home/[a-z]' --exclude-dir=.git --exclude-dir=.github --exclude-dir=demo-docs . ; then
+            echo "Possible personal data"; exit 1; fi
+          echo "clean"
+
+      - name: No stray files (every image is used)
+        run: |
+          bad=0
+          for f in $(git ls-files 'images/*.png'); do
+            grep -q "$f" README.md || { echo "unused $f"; bad=1; }
+          done
+          exit $bad
