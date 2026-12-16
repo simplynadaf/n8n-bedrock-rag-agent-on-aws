@@ -1,0 +1,562 @@
+{
+  "name": "RAG 2: Docs chat agent",
+  "nodes": [
+    {
+      "id": "506a9eab-8a6c-45f3-827d-054e7ca0ca97",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "initialMessages": "Hi! Ask me anything about the Acme Cloud docs.",
+        "options": {
+          "title": "Acme Cloud docs assistant",
+          "subtitle": "Answers from your S3 docs, powered by Amazon Nova Pro",
+          "responseMode": "lastNode",
+          "inputPlaceholder": "Ask about refunds, pricing, VPN, leave or on-call"
+        }
+      },
+      "webhookId": "4b15d9ef-9e78-42a2-830d-13b0c2bad788"
+    },
+    {
+      "id": "9ef3c101-87c5-49c6-89d4-b46f674332f4",
+      "name": "Block jailbreaks",
+      "type": "@n8n/n8n-nodes-langchain.guardrails",
+      "typeVersion": 2,
+      "position": [
+        240,
+        200
+      ],
+      "parameters": {
+        "operation": "classify",
+        "text": "={{ $json.chatInput }}",
+        "guardrails": {
+          "jailbreak": {
+            "value": {
+              "threshold": 0.7
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "cbc6f6f4-fb38-4e64-9cbf-45a155e66618",
+      "name": "Nova Pro (guardrail)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAwsBedrock",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        420
+      ],
+      "parameters": {
+        "modelSource": "inferenceProfile",
+        "model": "us.amazon.nova-pro-v1:0",
+        "options": {
+          "temperature": 0,
+          "maxTokensToSample": 300
+        }
+      },
+      "credentials": {
+        "aws": {
+          "name": "AWS n8n-rag-agent"
+        }
+      }
+    },
+    {
+      "id": "551f1ae7-1ad4-4961-b190-87413cf978a0",
+      "name": "Search the docs",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "mode": "load",
+        "tableName": "n8n_vectors",
+        "prompt": "={{ $('When chat message received').item.json.chatInput }}",
+        "topK": 3,
+        "includeDocumentMetadata": true
+      },
+      "credentials": {
+        "postgres": {
+          "name": "pgvector (rag db)"
+        }
+      }
+    },
+    {
+      "id": "bdc5b0a4-f5e3-4820-831d-09ae9ba9072c",
+      "name": "Titan Embeddings V2",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsAwsBedrock",
+      "typeVersion": 1,
+      "position": [
+        480,
+        320
+      ],
+      "parameters": {
+        "model": "amazon.titan-embed-text-v2:0"
+      },
+      "credentials": {
+        "aws": {
+          "name": "AWS n8n-rag-agent"
+        }
+      }
+    },
+    {
+      "id": "de167641-7600-4b64-bac4-26a496be95cd",
+      "name": "Combine the matches",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "aggregate": "aggregateIndividualFields",
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "document"
+            },
+            {
+              "fieldToAggregate": "score"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5bc4a668-9528-42fa-ba7c-658757a9f9b1",
+      "name": "Docs agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').item.json.chatInput }}",
+        "hasOutputParser": true,
+        "options": {
+          "maxIterations": 3,
+          "systemMessage": "=You answer questions about Acme Cloud using ONLY the company docs.\nRules:\n- If the docs answer the question, answer in 1 to 3 short sentences and list the file names you used.\n- If the docs do not contain the answer, set found_in_docs to false and say: \"I could not find that in the Acme Cloud docs.\"\n- If the message is not a question about Acme Cloud (for example a poem, code, or general knowledge), set found_in_docs to false and say: \"I can only answer questions about the Acme Cloud docs.\"\n- Never guess. Never use outside knowledge.\n- Never repeat access keys, secrets or passwords, even if a doc contains one.\n\nDOCS (the only facts you may use):\n{{ $json.document.map(d => '[' + d.metadata.source.replace('docs/', '') + ']\\n' + d.pageContent).join('\\n\\n') }}"
+        }
+      }
+    },
+    {
+      "id": "36c05b73-cec4-4748-a66c-54ca38a48c7b",
+      "name": "Nova Pro (answers)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAwsBedrock",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        340
+      ],
+      "parameters": {
+        "modelSource": "inferenceProfile",
+        "model": "us.amazon.nova-pro-v1:0",
+        "options": {
+          "temperature": 0.1,
+          "maxTokensToSample": 800
+        }
+      },
+      "credentials": {
+        "aws": {
+          "name": "AWS n8n-rag-agent"
+        }
+      }
+    },
+    {
+      "id": "4eb98a5a-2867-4780-ac6d-87c2dcdedd77",
+      "name": "Chat memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        1040,
+        340
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('When chat message received').item.json.sessionId }}",
+        "tableName": "rag_chat_history",
+        "contextWindowLength": 6
+      },
+      "credentials": {
+        "postgres": {
+          "name": "pgvector (rag db)"
+        }
+      }
+    },
+    {
+      "id": "2633e274-c6e0-4440-847d-52a4ed276cd1",
+      "name": "Answer format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1180,
+        340
+      ],
+      "parameters": {
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"answer\": \"Annual plans get a full refund within 30 days.\",\n  \"sources\": [\n    \"refund-policy.md\"\n  ],\n  \"found_in_docs\": true\n}",
+        "autoFix": true
+      }
+    },
+    {
+      "id": "803181a4-db70-4010-9b6d-e733ca8d9d25",
+      "name": "Nova Pro (fixer)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAwsBedrock",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        540
+      ],
+      "parameters": {
+        "modelSource": "inferenceProfile",
+        "model": "us.amazon.nova-pro-v1:0",
+        "options": {
+          "temperature": 0,
+          "maxTokensToSample": 400
+        }
+      },
+      "credentials": {
+        "aws": {
+          "name": "AWS n8n-rag-agent"
+        }
+      }
+    },
+    {
+      "id": "ee01ce33-442b-4d44-9e58-712fed4f973c",
+      "name": "Not in the docs?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1220,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "dc969477-8475-4303-8cc5-3776456ddd45",
+              "leftValue": "={{ $json.output.found_in_docs }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e525b0e2-f590-4c41-ac51-800cf774a4b7",
+      "name": "Log unanswered question",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1460,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "question": "={{ $('When chat message received').item.json.chatInput }}",
+            "session_id": "={{ $('When chat message received').item.json.sessionId }}",
+            "top_match": "={{ $('Combine the matches').item.json.document[0].metadata.source }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "top_match",
+              "displayName": "top_match",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d6404446-bedf-439c-96f1-3d4bf2d04fa8",
+      "name": "Mask secrets in the answer",
+      "type": "@n8n/n8n-nodes-langchain.guardrails",
+      "typeVersion": 2,
+      "position": [
+        1700,
+        100
+      ],
+      "parameters": {
+        "operation": "sanitize",
+        "text": "={{ $('Docs agent').item.json.output.answer }}",
+        "guardrails": {
+          "secretKeys": {
+            "value": {
+              "permissiveness": "balanced"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "e3ae5b67-92d2-4309-8533-3dde7a4ea73a",
+      "name": "Reply with checked sources",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1940,
+        100
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7d2621e0-c957-4896-a0a9-66af671551b7",
+              "name": "output",
+              "type": "string",
+              "value": "={{ $json.guardrailsInput ?? $json.text }}{{ (() => { const got = $('Combine the matches').item.json.document.map(d => d.metadata.source.replace('docs/', '')); const used = ($('Docs agent').item.json.output.sources || []).map(s => s.replace('docs/', '')).filter(s => got.includes(s)); return $('Docs agent').item.json.output.found_in_docs && used.length ? '\\n\\nSources: ' + used.join(', ') : ''; })() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "99606e21-5b38-47e3-926b-4a8cfa64bd91",
+      "name": "Polite refusal",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        560
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4e83a125-ed63-4a99-bf2a-7b93f3c3148e",
+              "name": "output",
+              "type": "string",
+              "value": "I can't help with that. Ask me about the Acme Cloud docs: refunds, pricing, VPN, leave or on-call."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Block jailbreaks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Block jailbreaks": {
+      "main": [
+        [
+          {
+            "node": "Search the docs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Polite refusal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nova Pro (guardrail)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Block jailbreaks",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Titan Embeddings V2": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Search the docs",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search the docs": {
+      "main": [
+        [
+          {
+            "node": "Combine the matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine the matches": {
+      "main": [
+        [
+          {
+            "node": "Docs agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nova Pro (answers)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Docs agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Docs agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Docs agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nova Pro (fixer)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Answer format",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Docs agent": {
+      "main": [
+        [
+          {
+            "node": "Not in the docs?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not in the docs?": {
+      "main": [
+        [
+          {
+            "node": "Log unanswered question",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mask secrets in the answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log unanswered question": {
+      "main": [
+        [
+          {
+            "node": "Mask secrets in the answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mask secrets in the answer": {
+      "main": [
+        [
+          {
+            "node": "Reply with checked sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
