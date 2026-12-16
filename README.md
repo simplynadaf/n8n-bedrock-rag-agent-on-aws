@@ -13,6 +13,7 @@
 [![Guardrails](https://img.shields.io/badge/Guardrails-in%20%2B%20out-FBBF24?style=flat-square)](#-production-choices)
 [![IAM](https://img.shields.io/badge/IAM-least%20privilege-4ADE80?style=flat-square)](#-least-privilege-iam)
 [![License: MIT](https://img.shields.io/badge/License-MIT-A78BFA?style=flat-square)](LICENSE)
+[![Playlist](https://img.shields.io/badge/YouTube-n8n%20on%20AWS%20playlist-FF0000?style=flat-square&logo=youtube&logoColor=white)](https://www.youtube.com/playlist?list=PLUQvwk3sgTIg)
 
 [![Stars](https://img.shields.io/github/stars/simplynadaf/n8n-rag-agent-nova-pro?style=social)](https://github.com/simplynadaf/n8n-rag-agent-nova-pro/stargazers)
 [![Forks](https://img.shields.io/github/forks/simplynadaf/n8n-rag-agent-nova-pro?style=social)](https://github.com/simplynadaf/n8n-rag-agent-nova-pro/network/members)
@@ -294,6 +295,8 @@ The Chat Trigger has a hosted chat page and an embeddable widget. You can also c
 <img src="images/banners/09-series.png" alt="09 Video, Article and Series" width="100%" />
 
 ## 🎬 Video, Article and Series
+
+▶️ **Full series playlist:** [n8n on AWS: Zero to AI Agent](https://www.youtube.com/playlist?list=PLUQvwk3sgTIg)
 
 📺 **Video walkthrough:** _coming soon_ · 📝 **Dev.to article:** _coming soon_
 
