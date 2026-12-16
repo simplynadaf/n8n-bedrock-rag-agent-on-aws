@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shell scripts parse
+        run: for f in scripts/*.sh; do bash -n "$f" && echo "ok $f"; done
+
+      - name: ShellCheck
+        run: shellcheck -S error scripts/*.sh
+
+      - name: JSON files are valid
+        run: for f in iam/*.json workflows/*.json eval/*.json; do jq empty "$f" && echo "ok $f"; done
+
+      - name: Workflows carry no credential IDs
+        run: |
+          if jq -e '[.nodes[].credentials // {} | .[] | has("id")] | any' workflows/*.json; then
+            echo "A workflow export contains a credential id"; exit 1; fi
+          echo "clean"
+
+      - name: No secrets or account IDs committed
+        run: |
+          # demo-docs/deploy-notes.md holds AWS's public documentation example key on purpose (guardrail demo)
+          if grep -rnE 'AKIA[0-9A-Z]{16}|aws_secret_access_key' --exclude-dir=.git --exclude-dir=.github . | grep -v 'AKIAIOSFODNN7EXAMPLE'; then
+            echo "Possible secret found"; exit 1; fi
+          if grep -rnE 'arn:aws:iam::[0-9]{12}:' --exclude-dir=.git --exclude-dir=.github .; then
+            echo "Account specific ARN found"; exit 1; fi
+          echo "clean"
+
+      - name: README images exist
+        run: |
+          missing=0
+          for p in $(grep -oE 'images/[A-Za-z0-9_./-]+\.png' README.md | sort -u); do
+            [ -f "$p" ] || { echo "missing $p"; missing=1; }
+          done
+          exit $missing

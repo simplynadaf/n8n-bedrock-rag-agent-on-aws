@@ -1,0 +1,372 @@
+{
+  "name": "RAG 1: Ingest S3 docs",
+  "nodes": [
+    {
+      "id": "94c211b9-6dd5-4f69-b9be-969ad8538bc1",
+      "name": "Run ingest",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6a005cf0-2d76-4159-8006-054d1b47d521",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "794345d7-e98c-402b-baf7-57e2067cc794",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        100
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c72a1f66-cd04-4f8b-90a8-d778fac38b6a",
+              "name": "bucket",
+              "type": "string",
+              "value": "your-bucket-name"
+            },
+            {
+              "id": "6738898e-f900-4b14-aadf-3c708df49fc5",
+              "name": "prefix",
+              "type": "string",
+              "value": "docs/"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e1d101ab-c85a-4d38-9e55-2b70d083bb07",
+      "name": "Create vector table if missing",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        400,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE EXTENSION IF NOT EXISTS vector;\nCREATE TABLE IF NOT EXISTS n8n_vectors (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  text text,\n  metadata jsonb,\n  embedding vector(1024)\n);"
+      },
+      "credentials": {
+        "postgres": {
+          "name": "pgvector (rag db)"
+        }
+      }
+    },
+    {
+      "id": "a4929b0d-73bd-443c-8879-0f253664d9a9",
+      "name": "List docs in S3",
+      "type": "n8n-nodes-base.awsS3",
+      "typeVersion": 2,
+      "position": [
+        640,
+        100
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "getAll",
+        "bucketName": "={{ $('Settings').item.json.bucket }}",
+        "returnAll": true,
+        "options": {
+          "folderKey": "={{ $('Settings').item.json.prefix }}"
+        }
+      },
+      "credentials": {
+        "aws": {
+          "name": "AWS n8n-rag-agent"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "72913a8b-505c-4b20-98aa-642ca0bac1b3",
+      "name": "Only new or changed files",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.Key }}:{{ $json.ETag }}"
+      }
+    },
+    {
+      "id": "337dc00e-9f54-4d42-986e-865b0624d7ee",
+      "name": "Delete old chunks of this file",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1120,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM n8n_vectors WHERE metadata->>'source' = $1",
+        "options": {
+          "queryReplacement": "={{ $json.Key }}",
+          "queryBatching": "independently"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "pgvector (rag db)"
+        }
+      }
+    },
+    {
+      "id": "fbd48300-241e-41e3-8759-8979fc4d3712",
+      "name": "Download file",
+      "type": "n8n-nodes-base.awsS3",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        100
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "download",
+        "bucketName": "={{ $('Settings').item.json.bucket }}",
+        "fileKey": "={{ $('Only new or changed files').item.json.Key }}"
+      },
+      "credentials": {
+        "aws": {
+          "name": "AWS n8n-rag-agent"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "33388a15-05a9-419b-9984-44899d27a501",
+      "name": "Save chunks to pgvector",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        1600,
+        100
+      ],
+      "parameters": {
+        "mode": "insert",
+        "tableName": "n8n_vectors"
+      },
+      "credentials": {
+        "postgres": {
+          "name": "pgvector (rag db)"
+        }
+      }
+    },
+    {
+      "id": "df1e8606-94e3-4753-9cc0-7771fb6cf7e6",
+      "name": "Titan Embeddings V2",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsAwsBedrock",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        320
+      ],
+      "parameters": {
+        "model": "amazon.titan-embed-text-v2:0"
+      },
+      "credentials": {
+        "aws": {
+          "name": "AWS n8n-rag-agent"
+        }
+      }
+    },
+    {
+      "id": "3dcc8fbe-04d0-4bc9-a9ba-f02b0c2cfa4f",
+      "name": "Load file text",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1700,
+        320
+      ],
+      "parameters": {
+        "dataType": "binary",
+        "loader": "textLoader",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $('Only new or changed files').item.json.Key }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ce9cdb80-b09d-4c5a-92ba-36d4d4f52e97",
+      "name": "Split into chunks",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1800,
+        520
+      ],
+      "parameters": {
+        "chunkSize": 1000,
+        "chunkOverlap": 150
+      }
+    }
+  ],
+  "connections": {
+    "Run ingest": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Create vector table if missing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create vector table if missing": {
+      "main": [
+        [
+          {
+            "node": "List docs in S3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List docs in S3": {
+      "main": [
+        [
+          {
+            "node": "Only new or changed files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new or changed files": {
+      "main": [
+        [
+          {
+            "node": "Delete old chunks of this file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete old chunks of this file": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Save chunks to pgvector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Titan Embeddings V2": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Save chunks to pgvector",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load file text": {
+      "ai_document": [
+        [
+          {
+            "node": "Save chunks to pgvector",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split into chunks": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Load file text",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
