@@ -1,0 +1,9 @@
+title = "gitleaks config"
+[extend]
+useDefault = true
+
+# demo-docs/deploy-notes.md holds AWS's public documentation example key on purpose (guardrail demo);
+# eval/questions.json checks that it never reaches the chat.
+[allowlist]
+description = "AWS documentation example credentials"
+regexes = ['''AKIAIOSFODNN7EXAMPLE''', '''wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY''']
